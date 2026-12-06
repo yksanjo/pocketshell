@@ -28,9 +28,57 @@ fn err(msg: impl std::fmt::Display) -> JsError {
     JsError::new(&msg.to_string())
 }
 
+// ---------- on-page diagnostics ----------
+// iroh's internal log, kept in memory so the page can show it (phones have no console).
+thread_local! {
+    static LOG: std::cell::RefCell<String> = const { std::cell::RefCell::new(String::new()) };
+}
+
+struct LogWriter;
+impl std::io::Write for LogWriter {
+    fn write(&mut self, buf: &[u8]) -> std::io::Result<usize> {
+        LOG.with(|l| {
+            let mut l = l.borrow_mut();
+            l.push_str(&String::from_utf8_lossy(buf));
+            if l.len() > 200_000 {
+                let cut = l.len() - 150_000;
+                let cut = (cut..l.len()).find(|&i| l.is_char_boundary(i)).unwrap_or(0);
+                l.drain(..cut);
+            }
+        });
+        Ok(buf.len())
+    }
+    fn flush(&mut self) -> std::io::Result<()> {
+        Ok(())
+    }
+}
+
+/// Returns and clears the log collected since the last call.
+#[wasm_bindgen]
+pub fn take_logs() -> String {
+    LOG.with(|l| std::mem::take(&mut *l.borrow_mut()))
+}
+
 #[wasm_bindgen(start)]
 fn start() {
     console_error_panic_hook::set_once();
+    use tracing_subscriber::{filter::LevelFilter, fmt, prelude::*};
+    let layer = fmt::layer()
+        .without_time() // SystemTime panics in browsers
+        .with_ansi(false)
+        .with_target(true)
+        .with_writer(|| LogWriter)
+        .with_filter(tracing_subscriber::filter::filter_fn(|m| {
+            let t = m.target();
+            let lvl = *m.level();
+            if t.starts_with("iroh") || t.starts_with("noq") {
+                lvl <= tracing::Level::DEBUG
+            } else {
+                lvl <= tracing::Level::INFO
+            }
+        }))
+        .with_filter(LevelFilter::DEBUG);
+    let _ = tracing_subscriber::registry().with(layer).try_init();
 }
 
 /// This browser's identity and network endpoint.
@@ -59,6 +107,12 @@ impl Node {
     /// This browser's public key (what the host stores when you pair).
     pub fn public_key(&self) -> String {
         self.ep.id().to_string()
+    }
+
+    /// The relay(s) this browser is reachable through, for diagnostics.
+    pub fn relay_info(&self) -> String {
+        let urls: Vec<String> = self.ep.addr().relay_urls().map(|u| u.to_string()).collect();
+        if urls.is_empty() { "none yet".into() } else { urls.join(", ") }
     }
 
     /// Resolves once a relay connection is up.

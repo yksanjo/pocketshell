@@ -41,9 +41,18 @@
   #keys button.armed { background:var(--acc); color:#000; border-color:var(--acc); }
   #keys .sep { flex:none; width:1px; background:var(--line); }
   #keys button.danger { color:var(--bad); }
+  #diag { position:fixed; inset:0; z-index:10; background:var(--bg); display:none; flex-direction:column;
+    padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); }
+  #diag.on { display:flex; }
+  #diag .bar { display:flex; gap:8px; padding:8px; border-bottom:1px solid var(--line); }
+  #diag pre { flex:1; margin:0; overflow:auto; padding:10px; font:11px/1.4 ui-monospace,Menlo,monospace; white-space:pre-wrap; word-break:break-all; color:#c9d1d9; }
 </style>
 </head>
 <body>
+<div id="diag">
+  <div class="bar"><b style="align-self:center;flex:1">Diagnostics</b><button id="diagcopy">Copy</button><button id="diagclose">Close</button></div>
+  <pre id="diagtext"></pre>
+</div>
 <div id="app">
   <header><b>pocketshell</b><span id="status"><span id="dot"></span><span id="statustext">starting…</span></span></header>
 
@@ -76,7 +85,7 @@
       <textarea id="ticket" placeholder="a1b2c3…:9f8e7d…@192.168.1.20:4433" autocapitalize="off" autocorrect="off" spellcheck="false"></textarea>
       <button id="pairbtn" class="primary">Pair</button>
       <div id="pairerr" class="err"></div>
-      <div class="meta">This browser's key: <span class="mykey"></span><br><span class="protection"></span></div>
+      <div class="meta">This browser's key: <span class="mykey"></span><br><span class="protection"></span><br><button class="diagbtn">Diagnostics</button></div>
     </div>
   </section>
 
@@ -93,6 +102,7 @@
         <button id="lockbtn">Lock now</button>
         <button id="protectbtn">Turn on Face ID</button>
         <button id="forgetbtn">Forget this host</button>
+        <button class="diagbtn">Diagnostics</button>
       </div>
     </div>
   </section>

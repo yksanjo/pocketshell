@@ -1968,6 +1968,8 @@ dependencies = [
  "iroh",
  "js-sys",
  "serde_json",
+ "tracing",
+ "tracing-subscriber",
  "wasm-bindgen",
  "wasm-bindgen-futures",
 ]
