@@ -1,4 +1,4 @@
-import init, { Node, take_logs } from "./pkg/pocketshell_web.js?v=5";
+import init, { Node, take_logs } from "./pkg/pocketshell_web.js?v=6";
 
 const $ = (id) => document.getElementById(id);
 const LS_SECRET = "pocketshell.secret";
@@ -135,7 +135,7 @@ function vaultLabel() {
 }
 
 async function main() {
-  await init({ module_or_path: "./pkg/pocketshell_web_bg.wasm?v=5" });
+  await init({ module_or_path: "./pkg/pocketshell_web_bg.wasm?v=6" });
   wasmReady = true;
   diag("wasm loaded");
   const m = location.hash.match(/^#pair=(.+)$/);
@@ -192,7 +192,9 @@ function route() {
   $("lockbtn").style.display = locked ? "" : "none";
   $("protectbtn").style.display = locked ? "none" : "";
   const host = localStorage.getItem(LS_HOST);
-  if (host) { $("hostkey").textContent = short(host); show("home"); }
+  // A pairing link (#pair=...) always wins: the user is (re-)pairing, even if a host is saved.
+  if ($("ticket").value.trim()) show("pair");
+  else if (host) { $("hostkey").textContent = short(host); show("home"); }
   else show("pair");
 }
 
@@ -286,6 +288,10 @@ function endSession(reason) {
   if (/not authorized/i.test(reason)) {
     msg = "Rejected: this browser is not the paired device. Run `pocketshell host --pair` on the computer and pair again.";
     setStatus("rejected", "bad");
+    // The host no longer accepts this key: go to the Pair screen so a new ticket can be used.
+    localStorage.removeItem(LS_HOST);
+    show("pair");
+    $("pairerr").textContent = "Your computer no longer accepts this phone. Scan the new QR code from `pocketshell host --pair` (or paste its ticket) and tap Pair.";
   } else if (/could not reach|timed out|no route|addressing/i.test(reason)) {
     msg = "Host offline: " + reason;
     setStatus("host offline", "bad");
