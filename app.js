@@ -1,4 +1,4 @@
-import init, { Node, take_logs } from "./pkg/pocketshell_web.js?v=3";
+import init, { Node, take_logs } from "./pkg/pocketshell_web.js?v=4";
 
 const $ = (id) => document.getElementById(id);
 const LS_SECRET = "pocketshell.secret";
@@ -135,7 +135,7 @@ function vaultLabel() {
 }
 
 async function main() {
-  await init({ module_or_path: "./pkg/pocketshell_web_bg.wasm?v=3" });
+  await init({ module_or_path: "./pkg/pocketshell_web_bg.wasm?v=4" });
   wasmReady = true;
   diag("wasm loaded");
   const m = location.hash.match(/^#pair=(.+)$/);
