@@ -17,30 +17,149 @@ const short = (k) => k.slice(0, 10) + "…";
 let node = null;
 let session = null;
 
+// ---------- Face ID / passkey vault ----------
+// mode "prf":  the iroh secret key is AES-GCM encrypted with a key that only the
+//              passkey can produce (WebAuthn PRF). Nothing usable is stored in the clear.
+// mode "gate": the browser has no PRF support; Face ID is required to start, but the
+//              key itself is stored unencrypted. Weaker, and the UI says so.
+const LS_VAULT = "pocketshell.vault";
+const enc8 = new TextEncoder();
+const rand = (n) => crypto.getRandomValues(new Uint8Array(n));
+const b64 = (buf) => btoa(String.fromCharCode(...new Uint8Array(buf)));
+const unb64 = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
+const loadVault = () => { try { return JSON.parse(localStorage.getItem(LS_VAULT)); } catch { return null; } };
+
+async function aesKey(prfOut) {
+  const base = await crypto.subtle.importKey("raw", prfOut, "HKDF", false, ["deriveKey"]);
+  return crypto.subtle.deriveKey(
+    { name: "HKDF", hash: "SHA-256", salt: new Uint8Array(32), info: enc8.encode("pocketshell vault v1") },
+    base, { name: "AES-GCM", length: 256 }, false, ["encrypt", "decrypt"]);
+}
+
+// One Face ID prompt. Returns the PRF output (ArrayBuffer) or undefined if unsupported.
+async function assertPasskey(credId, salt) {
+  const cred = await navigator.credentials.get({ publicKey: {
+    challenge: rand(32),
+    rpId: location.hostname,
+    allowCredentials: [{ type: "public-key", id: credId }],
+    userVerification: "required",
+    timeout: 60000,
+    extensions: salt ? { prf: { eval: { first: salt } } } : {},
+  } });
+  return cred.getClientExtensionResults().prf?.results?.first;
+}
+
+function friendly(e) {
+  if (e?.name === "NotAllowedError") return "Cancelled or timed out. Tap the button to try again.";
+  return String(e?.message || e);
+}
+
+async function setupFaceId() {
+  const salt = rand(32);
+  const cred = await navigator.credentials.create({ publicKey: {
+    rp: { name: "pocketshell", id: location.hostname },
+    user: { id: rand(16), name: "pocketshell", displayName: "pocketshell" },
+    challenge: rand(32),
+    pubKeyCredParams: [{ type: "public-key", alg: -7 }, { type: "public-key", alg: -257 }],
+    authenticatorSelection: { authenticatorAttachment: "platform", residentKey: "preferred", userVerification: "required" },
+    timeout: 60000,
+    extensions: { prf: { eval: { first: salt } } },
+  } });
+  const ext = cred.getClientExtensionResults().prf;
+  let prfOut = ext?.results?.first;
+  // Safari reports PRF support at creation but only returns output on a sign-in: second prompt.
+  if (!prfOut && ext?.enabled !== false) {
+    prfOut = await assertPasskey(cred.rawId, salt);
+  }
+
+  // Keep the existing identity (so an existing pairing survives), or make one.
+  const secret = localStorage.getItem(LS_SECRET) || hex(rand(32));
+  if (prfOut) {
+    const iv = rand(12);
+    const ct = await crypto.subtle.encrypt({ name: "AES-GCM", iv }, await aesKey(prfOut), enc8.encode(secret));
+    localStorage.setItem(LS_VAULT, JSON.stringify({ v: 1, mode: "prf", cred: b64(cred.rawId), salt: b64(salt), iv: b64(iv), ct: b64(ct) }));
+    localStorage.removeItem(LS_SECRET);
+  } else {
+    localStorage.setItem(LS_SECRET, secret);
+    localStorage.setItem(LS_VAULT, JSON.stringify({ v: 1, mode: "gate", cred: b64(cred.rawId) }));
+  }
+  return secret;
+}
+
+async function unlock() {
+  const v = loadVault();
+  if (v.mode === "prf") {
+    const prfOut = await assertPasskey(unb64(v.cred), unb64(v.salt));
+    if (!prfOut) throw new Error("This browser didn't return the passkey's key. Use Safari (iOS 18+).");
+    try {
+      const pt = await crypto.subtle.decrypt({ name: "AES-GCM", iv: unb64(v.iv) }, await aesKey(prfOut), unb64(v.ct));
+      return new TextDecoder().decode(pt);
+    } catch { throw new Error("Wrong passkey: could not decrypt this browser's key."); }
+  }
+  await assertPasskey(unb64(v.cred));
+  return localStorage.getItem(LS_SECRET);
+}
+
+function vaultLabel() {
+  const v = loadVault();
+  if (!v) return "Not protected: anyone with this phone unlocked can open the terminal.";
+  if (v.mode === "prf") return "Protected by Face ID: the key is encrypted and only your passkey can unlock it.";
+  return "Face ID required to start, but this browser can't encrypt the key (no passkey PRF support). Use Safari on iOS 18+ for full protection.";
+}
+
 async function main() {
   await init();
+  const m = location.hash.match(/^#pair=(.+)$/);
+  if (m) { $("ticket").value = decodeURIComponent(m[1]); history.replaceState(null, "", location.pathname); }
 
-  // This browser's identity: generated once, kept in localStorage.
-  let secret = localStorage.getItem(LS_SECRET);
-  if (!secret) {
-    secret = hex(crypto.getRandomValues(new Uint8Array(32)));
-    localStorage.setItem(LS_SECRET, secret);
-  }
+  if (loadVault()) { setStatus("locked", "dim"); show("lock"); }
+  else { setStatus("not protected", "warn"); show("setup"); }
+}
+
+async function guarded(btn, errEl, fn) {
+  btn.disabled = true; errEl.textContent = "";
+  try { await start(await fn()); }
+  catch (e) { errEl.textContent = friendly(e); }
+  finally { btn.disabled = false; }
+}
+$("unlockbtn").onclick = () => guarded($("unlockbtn"), $("lockerr"), unlock);
+$("setupbtn").onclick = () => guarded($("setupbtn"), $("setuperr"), setupFaceId);
+$("skipbtn").onclick = () => guarded($("skipbtn"), $("setuperr"), async () => {
+  let s = localStorage.getItem(LS_SECRET);
+  if (!s) { s = hex(rand(32)); localStorage.setItem(LS_SECRET, s); }
+  return s;
+});
+$("resetbtn").onclick = () => {
+  const b = $("resetbtn");
+  if (b.dataset.armed !== "1") { b.dataset.armed = "1"; b.textContent = "Tap again to erase this browser's key and pairing"; return; }
+  localStorage.removeItem(LS_VAULT); localStorage.removeItem(LS_SECRET); localStorage.removeItem(LS_HOST);
+  location.reload();
+};
+$("lockbtn").onclick = () => location.reload(); // drops the decrypted key from memory
+$("protectbtn").onclick = () => { location.reload(); }; // back to setup screen
+
+// Auto-lock after 5 minutes in the background.
+let hiddenAt = 0;
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden) hiddenAt = Date.now();
+  else if (node && loadVault() && hiddenAt && Date.now() - hiddenAt > 5 * 60 * 1000) location.reload();
+});
+
+async function start(secret) {
   setStatus("starting…", "dim");
   node = await Node.spawn(secret);
   for (const el of document.querySelectorAll(".mykey")) el.textContent = node.public_key();
 
   setStatus("reaching relay…", "warn");
   node.online().then(() => { if (!session) setStatus("online", "ok"); });
-
-  // Allow #pair=<ticket> links.
-  const m = location.hash.match(/^#pair=(.+)$/);
-  if (m) { $("ticket").value = decodeURIComponent(m[1]); history.replaceState(null, "", location.pathname); }
-
   route();
 }
 
 function route() {
+  for (const el of document.querySelectorAll(".protection")) el.textContent = vaultLabel();
+  const locked = !!loadVault();
+  $("lockbtn").style.display = locked ? "" : "none";
+  $("protectbtn").style.display = locked ? "none" : "";
   const host = localStorage.getItem(LS_HOST);
   if (host) { $("hostkey").textContent = short(host); show("home"); }
   else show("pair");
@@ -158,6 +277,6 @@ for (const b of document.querySelectorAll("#keys button")) {
 
 main().catch((e) => {
   setStatus("failed to start", "bad");
-  document.querySelector(".screen.on, #pair").classList.add("on");
-  $("pairerr").textContent = "Could not start: " + (e.message || e);
+  show("setup");
+  $("setuperr").textContent = "Could not start: " + (e.message || e);
 });
