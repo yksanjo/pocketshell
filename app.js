@@ -1,4 +1,4 @@
-import init, { Node, take_logs } from "./pkg/pocketshell_web.js?v=7";
+import init, { Node, take_logs } from "./pkg/pocketshell_web.js?v=8";
 
 const $ = (id) => document.getElementById(id);
 const LS_SECRET = "pocketshell.secret";
@@ -135,7 +135,7 @@ function vaultLabel() {
 }
 
 async function main() {
-  await init({ module_or_path: "./pkg/pocketshell_web_bg.wasm?v=7" });
+  await init({ module_or_path: "./pkg/pocketshell_web_bg.wasm?v=8" });
   wasmReady = true;
   diag("wasm loaded");
   const m = location.hash.match(/^#pair=(.+)$/);
@@ -269,6 +269,38 @@ term.onData((d) => {
   }
   send(d);
 });
+
+// Touch scrolling. xterm.js only scrolls on touch when the program hasn't
+// enabled mouse reporting; tmux (mouse on) does, so swipes did nothing, and iOS
+// never fires wheel events. Translate vertical swipes into synthetic wheel
+// events: xterm encodes them as mouse-wheel reports and tmux scrolls its history
+// (wheel-up enters copy mode; scrolling back to the bottom leaves it).
+{
+  const el = $("term");
+  let lastY = null, acc = 0;
+  const active = () => term.modes.mouseTrackingMode !== "none";
+  el.addEventListener("touchstart", (e) => {
+    lastY = e.touches.length === 1 && active() ? e.touches[0].clientY : null;
+    acc = 0;
+  }, { passive: true, capture: true });
+  el.addEventListener("touchmove", (e) => {
+    if (lastY === null || e.touches.length !== 1) return;
+    const t = e.touches[0];
+    acc += t.clientY - lastY; lastY = t.clientY;
+    e.preventDefault(); e.stopPropagation();
+    const step = Math.max(8, (el.clientHeight / term.rows) * 0.8); // ~one line per step
+    const target = el.querySelector(".xterm-screen") || el;
+    while (Math.abs(acc) >= step) {
+      const down = acc > 0; // finger down = look at older output = wheel up
+      acc += down ? -step : step;
+      target.dispatchEvent(new WheelEvent("wheel", {
+        deltaY: down ? -1 : 1, deltaMode: 1, clientX: t.clientX, clientY: t.clientY,
+        bubbles: true, cancelable: true,
+      }));
+    }
+  }, { passive: false, capture: true });
+  el.addEventListener("touchend", () => { lastY = null; }, { capture: true });
+}
 
 function refit() {
   if (!termOpened) return;
