@@ -47,6 +47,28 @@
 <div id="app">
   <header><b>pocketshell</b><span id="status"><span id="dot"></span><span id="statustext">starting…</span></span></header>
 
+  <section id="setup" class="screen">
+    <div class="card">
+      <h2>Protect with Face ID</h2>
+      <p>This page holds the key that opens a shell on your computer. Lock it with a passkey so that only your face (or Touch ID / device passcode) can unlock it, even if someone has your phone unlocked.</p>
+      <p>Safari will ask for Face ID twice during setup: once to create the passkey, once to derive the encryption key.</p>
+      <button id="setupbtn" class="primary">Set up Face ID</button>
+      <div id="setuperr" class="err"></div>
+      <div class="meta"><button id="skipbtn">Continue without Face ID (not recommended)</button></div>
+    </div>
+  </section>
+
+  <section id="lock" class="screen">
+    <div class="card" style="text-align:center;padding-top:60px">
+      <div style="font-size:54px;line-height:1">🔒</div>
+      <h2 style="margin-top:14px">Locked</h2>
+      <p>Unlock with Face ID to use pocketshell.</p>
+      <button id="unlockbtn" class="primary">Unlock</button>
+      <div id="lockerr" class="err"></div>
+      <div class="meta">Lost the passkey? <button id="resetbtn">Reset this browser</button><br>Resetting erases this browser's key; pair again with <code>pocketshell host --pair</code>.</div>
+    </div>
+  </section>
+
   <section id="pair" class="screen">
     <div class="card">
       <h2>Pair with your computer</h2>
@@ -54,7 +76,7 @@
       <textarea id="ticket" placeholder="a1b2c3…:9f8e7d…@192.168.1.20:4433" autocapitalize="off" autocorrect="off" spellcheck="false"></textarea>
       <button id="pairbtn" class="primary">Pair</button>
       <div id="pairerr" class="err"></div>
-      <div class="meta">This browser's key: <span class="mykey"></span></div>
+      <div class="meta">This browser's key: <span class="mykey"></span><br><span class="protection"></span></div>
     </div>
   </section>
 
@@ -67,6 +89,9 @@
       <div class="meta">
         This browser's key: <span class="mykey"></span><br>
         Only this key can open a shell on the host. Clearing Safari's website data deletes it, and you'll need to pair again (<code>pocketshell host --pair</code>).<br>
+        <span class="protection"></span><br>
+        <button id="lockbtn">Lock now</button>
+        <button id="protectbtn">Turn on Face ID</button>
         <button id="forgetbtn">Forget this host</button>
       </div>
     </div>

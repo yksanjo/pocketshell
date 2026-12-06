@@ -45,6 +45,7 @@ To disconnect, press Enter, then type `~.`.
 Open the hosted page in Safari, paste the ticket from `pocketshell host`, tap **Pair**, then **Open terminal**.
 Tip: add it to your Home Screen (Share → Add to Home Screen) for a full-screen app.
 
+- **Face ID lock.** On first open the page offers to create a passkey. With the WebAuthn PRF extension (Safari on iOS 18+), Face ID derives an AES-256-GCM key that encrypts the browser's pocketshell key, so only ciphertext is stored and nothing on the phone can open a shell without your face. Browsers without PRF fall back to a Face ID gate in front of an unencrypted key, and the page says so. It locks when reloaded, when you tap **Lock now**, and after 5 minutes in the background.
 - The browser's key is generated once and kept in the page's local storage. Clearing Safari's website data deletes it; pair again with `pocketshell host --pair`.
 - Browsers can't send raw UDP, so browser sessions always go through an iroh relay. Traffic is still end-to-end encrypted between the page's key and the host's key.
 - The helper row gives you esc, tab, a sticky ctrl, arrows, ^C/^D and a few symbols that are awkward on the iOS keyboard.
