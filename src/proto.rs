@@ -6,6 +6,9 @@ use anyhow::{Result, bail};
 use serde::{Deserialize, Serialize};
 use tokio::io::{AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt};
 
+/// Where the browser client is hosted; the pairing QR code links here.
+pub const WEB_APP_URL: &str = "https://yksanjo.github.io/pocketshell/";
+
 /// ALPN for the one-time pairing handshake.
 pub const ALPN_PAIR: &[u8] = b"pocketshell/pair/1";
 /// ALPN for shell sessions and one-off commands.

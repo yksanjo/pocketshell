@@ -91,13 +91,17 @@ pub async fn run(force_pair: bool, port: Option<u16>) -> Result<()> {
         } else {
             format!("{id}:{code}@{}", direct.join(","))
         };
-        let qr = QrCode::new(ticket.as_bytes())?
+        // The QR opens the web app with the ticket pre-filled. The ticket rides in the
+        // #fragment, which browsers never send to the web server.
+        let pair_url = format!("{}#pair={ticket}", proto::WEB_APP_URL);
+        let qr = QrCode::new(pair_url.as_bytes())?
             .render::<unicode::Dense1x2>()
             .quiet_zone(true)
             .build();
-        println!("\nNo device paired yet. On your phone run:\n");
+        println!("\nNo device paired yet.\n");
+        println!("iPhone / browser: scan this QR code with the Camera app, then tap Pair:\n{qr}");
+        println!("Android (Termux) / another computer: run\n");
         println!("    pocketshell pair {ticket} --name <nickname>\n");
-        println!("or scan this ticket:\n{qr}");
         println!("This code works once and expires in 10 minutes.\n");
         Some(code)
     } else {

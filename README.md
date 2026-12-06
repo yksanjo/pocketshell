@@ -4,7 +4,7 @@ A private, peer-to-peer terminal from your phone to your server or laptop.
 One Rust binary runs on both ends. No SSH, no accounts, no open ports needed.
 Only the one phone you pair can ever get a shell.
 
-**New here?** Read the illustrated [Quick Start Guide (PDF)](docs/pocketshell-quick-start.pdf) · Phone app: https://yksanjo.github.io/pocketshell/
+**New here?** Read the illustrated [User Manual (PDF)](docs/pocketshell-user-manual.pdf) · Phone app: https://yksanjo.github.io/pocketshell/
 
 ```
 phone (Termux)                                server / laptop
@@ -29,7 +29,7 @@ On Android, install [Termux](https://termux.dev), then run `pkg install rust` an
 pocketshell host
 ```
 
-The first time, it prints a one-time pairing ticket and a QR code.
+The first time, it shows a QR code: scan it with your iPhone camera to open the web app with the pairing code filled in. It also prints a text ticket for Termux / other computers.
 
 **3. On the phone**
 

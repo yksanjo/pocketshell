@@ -80,7 +80,9 @@ impl HostAddr {
 
 pub async fn pair(ticket: &str, name: &str) -> Result<()> {
     // Ticket: <host-key>:<code>[@ip:port,...]
+    // Accept the bare ticket or the pairing link from the QR code (…#pair=<ticket>).
     let ticket = ticket.trim();
+    let ticket = ticket.rsplit_once("#pair=").map_or(ticket, |(_, t)| t);
     let (head, addrs) = ticket.split_once('@').unwrap_or((ticket, ""));
     let (id, code) = head
         .split_once(':')
