@@ -50,6 +50,7 @@ pub async fn run(force_pair: bool, port: Option<u16>) -> Result<()> {
 
     let mut builder = Endpoint::builder(presets::N0)
         .secret_key(secret)
+        .relay_mode(proto::relay_mode())
         .proxy_from_env()
         .alpns(vec![proto::ALPN_PAIR.to_vec(), proto::ALPN_SHELL.to_vec()]);
     if let Some(port) = port {

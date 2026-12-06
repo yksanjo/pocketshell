@@ -79,3 +79,18 @@ pub fn constant_time_eq(a: &[u8], b: &[u8]) -> bool {
     }
     a.iter().zip(b).fold(0u8, |acc, (x, y)| acc | (x ^ y)) == 0
 }
+
+/// n0's public relays, written WITHOUT the trailing dot iroh uses by default
+/// ("use1-1.relay.n0.iroh.link."). Safari/WebKit fails TLS and WebSocket connections
+/// to trailing-dot hostnames, and the host publishes its relay URL for browsers to dial,
+/// so the CLI and the web client must both use these exact spellings.
+pub const RELAYS: [&str; 4] = [
+    "https://use1-1.relay.n0.iroh.link/",
+    "https://usw1-1.relay.n0.iroh.link/",
+    "https://euc1-1.relay.n0.iroh.link/",
+    "https://aps1-1.relay.n0.iroh.link/",
+];
+
+pub fn relay_mode() -> iroh::RelayMode {
+    iroh::RelayMode::Custom(iroh::RelayMap::try_from_iter(RELAYS).expect("valid relay URLs"))
+}

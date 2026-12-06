@@ -20,6 +20,7 @@ use crate::{
 async fn endpoint() -> Result<Endpoint> {
     Endpoint::builder(presets::N0)
         .secret_key(config::secret_key()?)
+        .relay_mode(proto::relay_mode())
         .proxy_from_env()
         .bind()
         .await

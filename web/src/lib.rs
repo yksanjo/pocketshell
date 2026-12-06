@@ -24,6 +24,20 @@ const EXIT: u8 = 4;
 const ERROR: u8 = 5;
 const MAX_FRAME: usize = 1 << 20;
 
+// Same list as RELAYS in src/proto.rs. No trailing dots: Safari can't connect to
+// "use1-1.relay.n0.iroh.link." (iroh's default spelling), and the host must publish
+// the same spelling the browser dials.
+const RELAYS: [&str; 4] = [
+    "https://use1-1.relay.n0.iroh.link/",
+    "https://usw1-1.relay.n0.iroh.link/",
+    "https://euc1-1.relay.n0.iroh.link/",
+    "https://aps1-1.relay.n0.iroh.link/",
+];
+
+fn relay_mode() -> iroh::RelayMode {
+    iroh::RelayMode::Custom(iroh::RelayMap::try_from_iter(RELAYS).expect("valid relay URLs"))
+}
+
 fn err(msg: impl std::fmt::Display) -> JsError {
     JsError::new(&msg.to_string())
 }
@@ -98,6 +112,7 @@ impl Node {
             .map_err(|_| err("secret key must be 32 bytes"))?;
         let ep = Endpoint::builder(presets::N0)
             .secret_key(SecretKey::from_bytes(&bytes))
+            .relay_mode(relay_mode())
             .bind()
             .await
             .map_err(|e| err(format!("could not start network endpoint: {e}")))?;
