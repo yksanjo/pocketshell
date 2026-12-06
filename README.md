@@ -4,6 +4,8 @@ A private, peer-to-peer terminal from your phone to your server or laptop.
 One Rust binary runs on both ends. No SSH, no accounts, no open ports needed.
 Only the one phone you pair can ever get a shell.
 
+**New here?** Read the illustrated [Quick Start Guide (PDF)](docs/pocketshell-quick-start.pdf) · Phone app: https://yksanjo.github.io/pocketshell/
+
 ```
 phone (Termux)                                server / laptop
 pocketshell connect web  ◀── encrypted QUIC ──▶  pocketshell host
