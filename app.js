@@ -1,4 +1,4 @@
-import init, { Node } from "./pkg/pocketshell_web.js";
+import init, { Node, take_logs } from "./pkg/pocketshell_web.js";
 
 const $ = (id) => document.getElementById(id);
 const LS_SECRET = "pocketshell.secret";
@@ -16,6 +16,33 @@ const short = (k) => k.slice(0, 10) + "…";
 
 let node = null;
 let session = null;
+
+// ---------- diagnostics (no console on a phone) ----------
+const T0 = performance.now();
+const events = [];
+let irohLog = "";
+let wasmReady = false;
+function diag(msg) { events.push(`[${((performance.now() - T0) / 1000).toFixed(1)}s] ${msg}`); }
+function pullLogs() {
+  if (!wasmReady) return;
+  irohLog += take_logs();
+  if (irohLog.length > 120000) irohLog = irohLog.slice(-100000);
+}
+setInterval(pullLogs, 1000);
+function diagText() {
+  pullLogs();
+  return [
+    `pocketshell web diagnostics  ${new Date().toISOString()}`,
+    `page: ${location.origin}${location.pathname}`,
+    `browser: ${navigator.userAgent}`,
+    `online (navigator): ${navigator.onLine}`,
+    `this key: ${node ? node.public_key() : "(not started)"}`,
+    `relay: ${node ? node.relay_info() : "(not started)"}`,
+    `paired host: ${localStorage.getItem("pocketshell.host") || "(none)"}`,
+    `protection: ${loadVault()?.mode || "none"}`,
+    "", "--- events ---", ...events, "", "--- iroh log ---", irohLog || "(empty)",
+  ].join("\n");
+}
 
 // ---------- Face ID / passkey vault ----------
 // mode "prf":  the iroh secret key is AES-GCM encrypted with a key that only the
@@ -109,6 +136,8 @@ function vaultLabel() {
 
 async function main() {
   await init();
+  wasmReady = true;
+  diag("wasm loaded");
   const m = location.hash.match(/^#pair=(.+)$/);
   if (m) { $("ticket").value = decodeURIComponent(m[1]); history.replaceState(null, "", location.pathname); }
 
@@ -146,12 +175,14 @@ document.addEventListener("visibilitychange", () => {
 });
 
 async function start(secret) {
+  diag("starting endpoint");
   setStatus("starting…", "dim");
   node = await Node.spawn(secret);
   for (const el of document.querySelectorAll(".mykey")) el.textContent = node.public_key();
 
   setStatus("reaching relay…", "warn");
-  node.online().then(() => { if (!session) setStatus("online", "ok"); });
+  diag("endpoint started; waiting for relay");
+  node.online().then(() => { diag("online via relay " + node.relay_info()); if (!session) setStatus("online", "ok"); });
   route();
 }
 
@@ -170,14 +201,17 @@ $("pairbtn").onclick = async () => {
   if (!ticket) return;
   $("pairbtn").disabled = true; $("pairerr").textContent = "";
   setStatus("pairing…", "warn");
+  diag("pair: dialing host " + ticket.slice(0, 10) + "… (relay: " + node.relay_info() + ")");
   try {
     const hostKey = await node.pair(ticket);
     localStorage.setItem(LS_HOST, hostKey);
+    diag("paired with " + hostKey.slice(0, 10));
     $("ticket").value = "";
     setStatus("paired", "ok");
     route();
   } catch (e) {
     $("pairerr").textContent = String(e.message || e);
+    diag("pair failed: " + String(e.message || e));
     setStatus("pairing failed", "bad");
   } finally { $("pairbtn").disabled = false; }
 };
@@ -243,6 +277,7 @@ $("connectbtn").onclick = async () => {
 };
 
 function endSession(reason) {
+  diag("session ended: " + reason);
   const wasLive = !!session;
   session = null;
   $("app").style.height = "";
@@ -275,7 +310,18 @@ for (const b of document.querySelectorAll("#keys button")) {
   });
 }
 
+for (const b of document.querySelectorAll(".diagbtn")) b.onclick = () => { $("diagtext").textContent = diagText(); $("diag").classList.add("on"); };
+$("diagclose").onclick = () => $("diag").classList.remove("on");
+$("diagcopy").onclick = async () => {
+  const t = diagText();
+  $("diagtext").textContent = t;
+  try { await navigator.clipboard.writeText(t); $("diagcopy").textContent = "Copied"; }
+  catch { $("diagcopy").textContent = "Select & copy manually"; }
+  setTimeout(() => ($("diagcopy").textContent = "Copy"), 2000);
+};
+
 main().catch((e) => {
+  diag("startup failed: " + (e.message || e));
   setStatus("failed to start", "bad");
   show("setup");
   $("setuperr").textContent = "Could not start: " + (e.message || e);
