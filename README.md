@@ -6,6 +6,11 @@ Only the one phone you pair can ever get a shell.
 
 **New here?** Read the illustrated [User Manual (PDF)](docs/pocketshell-user-manual.pdf) · Phone app: https://yksanjo.github.io/pocketshell/
 
+<p align="center">
+  <img src="docs/pocketshell-demo.gif" width="300" alt="Demo: scan the QR code, unlock with Face ID, pair, then run Claude Code on the laptop from an iPhone"><br>
+  <sub>Real iPhone recording: scan, Face ID, pair, then Claude Code running on the laptop. <a href="docs/pocketshell-demo.mp4">Full-quality MP4</a></sub>
+</p>
+
 ```
 phone (Termux)                                server / laptop
 pocketshell connect web  ◀── encrypted QUIC ──▶  pocketshell host
