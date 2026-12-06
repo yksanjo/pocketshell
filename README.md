@@ -52,6 +52,10 @@ Tip: add it to your Home Screen (Share → Add to Home Screen) for a full-screen
 - Browsers can't send raw UDP, so browser sessions always go through an iroh relay. Traffic is still end-to-end encrypted between the page's key and the host's key.
 - The helper row gives you esc, tab, a sticky ctrl, arrows, ^C/^D and a few symbols that are awkward on the iOS keyboard.
 
+**Tested on:** iPhone (iOS 18.2, Safari) with Face ID passkey encryption, and Chrome on macOS, against a macOS host.
+
+> **Safari note:** iroh's default relay hostnames end in a trailing dot (`use1-1.relay.n0.iroh.link.`), which Safari can't connect to. pocketshell uses the undotted spellings on both the host and the browser (`RELAYS` in `src/proto.rs` and `web/src/lib.rs`). Keep the two lists identical, because the browser dials the relay URL the host publishes.
+
 Build it yourself: `rustup target add wasm32-unknown-unknown`, `cargo install wasm-pack`, `brew install llvm`, then `web/build.sh`. The output in `web/www/` is plain static files.
 
 ## Commands
