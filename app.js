@@ -1,4 +1,4 @@
-import init, { Node, take_logs } from "./pkg/pocketshell_web.js?v=6";
+import init, { Node, take_logs } from "./pkg/pocketshell_web.js?v=7";
 
 const $ = (id) => document.getElementById(id);
 const LS_SECRET = "pocketshell.secret";
@@ -135,7 +135,7 @@ function vaultLabel() {
 }
 
 async function main() {
-  await init({ module_or_path: "./pkg/pocketshell_web_bg.wasm?v=6" });
+  await init({ module_or_path: "./pkg/pocketshell_web_bg.wasm?v=7" });
   wasmReady = true;
   diag("wasm loaded");
   const m = location.hash.match(/^#pair=(.+)$/);
@@ -167,11 +167,29 @@ $("resetbtn").onclick = () => {
 $("lockbtn").onclick = () => location.reload(); // drops the decrypted key from memory
 $("protectbtn").onclick = () => { location.reload(); }; // back to setup screen
 
-// Auto-lock after 5 minutes in the background.
+// iOS freezes Safari when the screen locks or you switch apps, which kills the
+// connection. The host keeps the shell alive (tmux), so when we come back we
+// simply reconnect. After 5 minutes away we auto-lock first, then resume after
+// unlock.
 let hiddenAt = 0;
+let resumeWanted = false; // a terminal session was open when we went to the background
+const LS_RESUME = "ps_resume"; // sessionStorage: survives the auto-lock reload
 document.addEventListener("visibilitychange", () => {
-  if (document.hidden) hiddenAt = Date.now();
-  else if (node && loadVault() && hiddenAt && Date.now() - hiddenAt > 5 * 60 * 1000) location.reload();
+  if (document.hidden) {
+    hiddenAt = Date.now();
+    resumeWanted = !!session;
+    return;
+  }
+  const away = hiddenAt ? Date.now() - hiddenAt : 0;
+  if (node && loadVault() && away > 5 * 60 * 1000) {
+    if (resumeWanted) sessionStorage.setItem(LS_RESUME, "1");
+    location.reload();
+  } else if (resumeWanted && away > 3000) {
+    // Short app switches keep the live connection; anything longer is likely dead.
+    diag("back after " + Math.round(away / 1000) + "s; reconnecting");
+    resumeWanted = false;
+    connectSession();
+  }
 });
 
 async function start(secret) {
@@ -184,6 +202,10 @@ async function start(secret) {
   diag("endpoint started; waiting for relay");
   node.online().then(() => { diag("online via relay " + node.relay_info()); if (!session) setStatus("online", "ok"); });
   route();
+  if (sessionStorage.getItem(LS_RESUME)) {
+    sessionStorage.removeItem(LS_RESUME);
+    if (localStorage.getItem(LS_HOST)) connectSession();
+  }
 }
 
 function route() {
@@ -259,24 +281,32 @@ window.visualViewport?.addEventListener("resize", refit);
 window.addEventListener("orientationchange", () => setTimeout(refit, 300));
 window.addEventListener("resize", refit);
 
-$("connectbtn").onclick = async () => {
+let connGen = 0; // bumps on every connect so a stale session's close callback is ignored
+$("connectbtn").onclick = () => connectSession();
+
+async function connectSession() {
   const host = localStorage.getItem(LS_HOST);
+  if (!host || !node) return;
+  const gen = ++connGen;
+  if (session) { const old = session; session = null; try { old.close(); } catch {} }
   $("connectbtn").disabled = true; $("connerr").textContent = "";
   setStatus("connecting…", "warn");
   show("termscreen");
   if (!termOpened) { term.open($("term")); termOpened = true; }
-  term.reset();
+  term.reset(); // the host (tmux) redraws the full screen on attach
   fit.fit();
   try {
-    session = await node.connect(host, term.cols, term.rows,
-      (bytes) => term.write(bytes),
-      (reason) => endSession(reason));
+    const s = await node.connect(host, term.cols, term.rows,
+      (bytes) => { if (gen === connGen) term.write(bytes); },
+      (reason) => { if (gen === connGen) endSession(reason); });
+    if (gen !== connGen) { s.close(); return; }
+    session = s;
     setStatus("connected", "ok");
     term.focus();
   } catch (e) {
-    endSession(String(e.message || e));
-  } finally { $("connectbtn").disabled = false; }
-};
+    if (gen === connGen) endSession(String(e.message || e));
+  } finally { if (gen === connGen) $("connectbtn").disabled = false; }
+}
 
 function endSession(reason) {
   diag("session ended: " + reason);
@@ -310,7 +340,7 @@ for (const b of document.querySelectorAll("#keys button")) {
     if (b.dataset.s) send(b.dataset.s);
     else if (k === "ctrl") { ctrlArmed = !ctrlArmed; b.classList.toggle("armed", ctrlArmed); }
     else if (k === "kbd") term.focus();
-    else if (k === "bye") { if (session) { session.close(); endSession("disconnected"); } }
+    else if (k === "bye") { if (session) { connGen++; session.close(); endSession("disconnected"); } }
     else if (KEYS[k]) send(KEYS[k]);
     term.focus();
   });
