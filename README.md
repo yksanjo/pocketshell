@@ -1,0 +1,86 @@
+# pocketshell
+
+A private, peer-to-peer terminal from your phone to your server or laptop.
+One Rust binary runs on both ends. No SSH, no accounts, no open ports needed.
+Only the one phone you pair can ever get a shell.
+
+```
+phone (Termux)                                server / laptop
+pocketshell connect web  ◀── encrypted QUIC ──▶  pocketshell host
+   you type  ────────────────────────────────▶  real shell in a PTY
+   screen    ◀────────────────────────────────  live output
+```
+
+## Quick start
+
+**1. Build** (Rust 1.85+):
+
+```sh
+cargo build --release        # binary: target/release/pocketshell
+```
+
+On Android, install [Termux](https://termux.dev), then run `pkg install rust` and build the same way.
+
+**2. On the server**
+
+```sh
+pocketshell host
+```
+
+The first time, it prints a one-time pairing ticket and a QR code.
+
+**3. On the phone**
+
+```sh
+pocketshell pair <ticket> --name web
+pocketshell connect web                          # live interactive terminal
+pocketshell run web -- systemctl restart nginx   # one-off command, returns its exit code
+```
+
+To disconnect, press Enter, then type `~.`.
+
+## iPhone / any browser (no install)
+
+`web/` is the same client compiled to WebAssembly, with an [xterm.js](https://xtermjs.org) terminal.
+Open the hosted page in Safari, paste the ticket from `pocketshell host`, tap **Pair**, then **Open terminal**.
+Tip: add it to your Home Screen (Share → Add to Home Screen) for a full-screen app.
+
+- The browser's key is generated once and kept in the page's local storage. Clearing Safari's website data deletes it; pair again with `pocketshell host --pair`.
+- Browsers can't send raw UDP, so browser sessions always go through an iroh relay. Traffic is still end-to-end encrypted between the page's key and the host's key.
+- The helper row gives you esc, tab, a sticky ctrl, arrows, ^C/^D and a few symbols that are awkward on the iOS keyboard.
+
+Build it yourself: `rustup target add wasm32-unknown-unknown`, `cargo install wasm-pack`, `brew install llvm`, then `web/build.sh`. The output in `web/www/` is plain static files.
+
+## Commands
+
+| Command | Where | What it does |
+|---|---|---|
+| `host [--port N] [--pair]` | server | Waits for your phone. `--pair` replaces the paired device. |
+| `pair <ticket> --name X` | phone | Pairs once with a host. |
+| `connect [X] [--addr ip:port]` | phone | Opens a full interactive shell. vim, htop and tab completion all work. |
+| `run X [--addr ip:port] -- cmd` | phone | Runs one command and streams its output back. |
+| `unpair` | server | Revokes the phone, for example if it's lost. |
+| `unpair X` | phone | Forgets a host. |
+| `whoami` | either | Shows this device's key and its pairings. |
+
+## Security model
+
+- **Identity is a key pair.** Each device creates an Ed25519 key on first run (`~/.pocketshell/secret.key`, mode 600). The host's address is its public key, and all traffic is encrypted with QUIC and TLS 1.3, bound to those keys.
+- **Exactly one allowed device.** The host stores a single authorized public key. Any other device is disconnected before a shell process is started, and the attempt is logged.
+- **One-time pairing.** Pairing is only open while nothing is paired. The 64-bit code is checked in constant time, burned after use, expires after 10 minutes, and locks after 5 wrong tries.
+- **Audit log.** Every pairing, session, command and rejection goes to `~/.pocketshell/sessions.log`.
+- **Revocable.** Run `pocketshell unpair` on the host to cut off a lost phone immediately.
+
+## Networking
+
+By default, iroh's public relays help the two devices find each other and punch through NATs. Relays only forward encrypted bytes and can't read them. Most connections then upgrade to a direct path.
+
+To run with **zero third parties**, use `host --port 4433` and connect over the same Wi-Fi, a VPN, or a forwarded UDP port. The pairing ticket includes the host's direct addresses, and if the relay is unreachable, the host keeps running in direct-only mode.
+
+## Ideas for next steps
+
+- Require a fingerprint before connecting (`termux-fingerprint` on Android).
+- Self-host an `iroh-relay` and point both ends at it.
+- Pinned one-tap commands, for example `pocketshell run web restart-nginx`.
+- Reconnect automatically and resume the session after the phone switches networks.
+- Wrap the client in a Tauri mobile app for iPhone.
