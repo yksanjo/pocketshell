@@ -2,6 +2,15 @@
 name = "pocketshell"
 version = "0.1.0"
 edition = "2024"
+rust-version = "1.85"
+description = "A private peer-to-peer terminal from your phone to your server: one Rust binary, no SSH, no accounts, no open ports"
+license = "MIT OR Apache-2.0"
+repository = "https://github.com/yksanjo/pocketshell"
+homepage = "https://yksanjo.github.io/pocketshell/"
+readme = "README.md"
+keywords = ["terminal", "remote-shell", "p2p", "iroh", "quic"]
+categories = ["command-line-utilities", "network-programming"]
+include = ["src/**", "Cargo.toml", "Cargo.lock", "README.md", "LICENSE-MIT", "LICENSE-APACHE"]
 
 [dependencies]
 anyhow = "1.0.105"
