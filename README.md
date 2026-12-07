@@ -23,8 +23,7 @@ pocketshell connect web  ◀── encrypted QUIC ──▶  pocketshell host
 **1. Install** (pick one):
 
 - **Prebuilt binary:** download the file for your system (macOS or Linux, Intel or ARM) from the [Releases page](https://github.com/yksanjo/pocketshell/releases), unpack it, and put `pocketshell` on your `PATH`.
-- **With Cargo** (Rust 1.85+): `cargo install pocketshell`
-- **From source:** `cargo build --release` (binary: `target/release/pocketshell`)
+- **From source** (Rust 1.85+): `git clone https://github.com/yksanjo/pocketshell && cd pocketshell && cargo build --release` (binary: `target/release/pocketshell`)
 
 On Android, install [Termux](https://termux.dev), then run `pkg install rust` and build the same way.
 
