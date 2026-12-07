@@ -1,41 +1,46 @@
 # pocketshell
 
-A private, peer-to-peer terminal from your phone to your server or laptop.
-One Rust binary runs on both ends. No SSH, no accounts, no open ports needed.
-Only the one phone you pair can ever get a shell.
+**Run Claude Code on your laptop from your iPhone. No SSH, no open ports, no accounts.**
 
-**New here?** Read the illustrated [User Manual (PDF)](docs/pocketshell-user-manual.pdf) · Phone app: https://yksanjo.github.io/pocketshell/
+pocketshell is a private, peer-to-peer terminal from your phone to your server or laptop.
+One Rust binary runs on both ends. Only the one phone you pair can ever get a shell.
 
 <p align="center">
   <img src="docs/pocketshell-demo.gif" width="300" alt="Demo: scan the QR code, unlock with Face ID, pair, then run Claude Code on the laptop from an iPhone"><br>
   <sub>Real iPhone recording: scan, Face ID, pair, then Claude Code running on the laptop. <a href="docs/pocketshell-demo.mp4">Full-quality MP4</a></sub>
 </p>
 
+## Install
+
+```sh
+brew install yksanjo/pocketshell/pocketshell
 ```
-phone (Termux)                                server / laptop
-pocketshell connect web  ◀── encrypted QUIC ──▶  pocketshell host
-   you type  ────────────────────────────────▶  real shell in a PTY
-   screen    ◀────────────────────────────────  live output
-```
 
-## Quick start
+No Homebrew? Download the file for your system (macOS or Linux, Intel or ARM) from the [Releases page](https://github.com/yksanjo/pocketshell/releases), unpack it, and put `pocketshell` on your `PATH`. Linux binaries need glibc 2.35 or newer (Ubuntu 22.04, Debian 12 and later).
 
-**1. Install** (pick one):
+Or build from source (Rust 1.85+): `git clone https://github.com/yksanjo/pocketshell && cd pocketshell && cargo build --release`. The binary is `target/release/pocketshell`.
 
-- **Prebuilt binary:** download the file for your system (macOS or Linux, Intel or ARM) from the [Releases page](https://github.com/yksanjo/pocketshell/releases), unpack it, and put `pocketshell` on your `PATH`.
-- **From source** (Rust 1.85+): `git clone https://github.com/yksanjo/pocketshell && cd pocketshell && cargo build --release` (binary: `target/release/pocketshell`)
+## Try it in 60 seconds
 
-On Android, install [Termux](https://termux.dev), then run `pkg install rust` and build the same way.
-
-**2. On the server**
+On the laptop or server:
 
 ```sh
 pocketshell host
 ```
 
-The first time, it shows a QR code: scan it with your iPhone camera to open the web app with the pairing code filled in. It also prints a text ticket for Termux / other computers.
+It shows a QR code. Scan it with your iPhone camera: the web app opens with the pairing code filled in. Tap **Pair**, unlock with Face ID, tap **Open terminal**, and you have a real shell in a PTY (vim, htop and tab completion all work). Start `claude` there and keep working from your phone.
 
-**3. On the phone**
+Phone app (no install, runs in Safari): https://yksanjo.github.io/pocketshell/ . Illustrated [User Manual (PDF)](docs/pocketshell-user-manual.pdf).
+
+```
+phone (Safari or Termux)                      server / laptop
+  you type  ──── encrypted QUIC (iroh) ────▶  real shell in a PTY
+  screen    ◀─────────────────────────────── live output
+```
+
+## Terminal-only phone (Termux on Android)
+
+Install [Termux](https://termux.dev), build the same way (`pkg install rust`), then:
 
 ```sh
 pocketshell pair <ticket> --name web
@@ -48,7 +53,7 @@ To disconnect, press Enter, then type `~.`.
 ## iPhone / any browser (no install)
 
 `web/` is the same client compiled to WebAssembly, with an [xterm.js](https://xtermjs.org) terminal.
-Open the hosted page in Safari, paste the ticket from `pocketshell host`, tap **Pair**, then **Open terminal**.
+Scanning the QR code is the easy way. Or open the hosted page in Safari, paste the ticket from `pocketshell host`, tap **Pair**, then **Open terminal**.
 Tip: add it to your Home Screen (Share → Add to Home Screen) for a full-screen app.
 
 - **Face ID lock.** On first open the page offers to create a passkey. With the WebAuthn PRF extension (Safari on iOS 18+), Face ID derives an AES-256-GCM key that encrypts the browser's pocketshell key, so only ciphertext is stored and nothing on the phone can open a shell without your face. Browsers without PRF fall back to a Face ID gate in front of an unencrypted key, and the page says so. It locks when reloaded, when you tap **Lock now**, and after 5 minutes in the background.
@@ -108,6 +113,10 @@ To run with **zero third parties**, use `host --port 4433` and connect over the 
 - Pinned one-tap commands, for example `pocketshell run web restart-nginx`.
 - Reconnect automatically and resume the session after the phone switches networks.
 - Wrap the client in a Tauri mobile app for iPhone.
+
+## About this project
+
+I am not a programmer by background. I built pocketshell with AI coding tools and test it on my own iPhone and Mac. The code is open, so please read it before you trust it with a shell, and see the security limits above. Bug reports and review are very welcome.
 
 ## License
 
