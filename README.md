@@ -20,11 +20,11 @@ pocketshell connect web  ◀── encrypted QUIC ──▶  pocketshell host
 
 ## Quick start
 
-**1. Build** (Rust 1.85+):
+**1. Install** (pick one):
 
-```sh
-cargo build --release        # binary: target/release/pocketshell
-```
+- **Prebuilt binary:** download the file for your system (macOS or Linux, Intel or ARM) from the [Releases page](https://github.com/yksanjo/pocketshell/releases), unpack it, and put `pocketshell` on your `PATH`.
+- **With Cargo** (Rust 1.85+): `cargo install pocketshell`
+- **From source:** `cargo build --release` (binary: `target/release/pocketshell`)
 
 On Android, install [Termux](https://termux.dev), then run `pkg install rust` and build the same way.
 
@@ -83,6 +83,19 @@ Build it yourself: `rustup target add wasm32-unknown-unknown`, `cargo install wa
 - **Audit log.** Every pairing, session, command and rejection goes to `~/.pocketshell/sessions.log`.
 - **Revocable.** Run `pocketshell unpair` on the host to cut off a lost phone immediately.
 
+## Security limits
+
+pocketshell is a young (0.1) personal project and has not had an independent security review. Know what it does not protect against:
+
+- **The paired phone gets your full shell.** It can do anything the user running `pocketshell host` can do. Don't run the host as root.
+- **The pairing ticket and QR code work like a one-time password.** Until a device pairs, whoever uses them first wins. Don't paste or show them anywhere others can see.
+- **Your keys live on disk.** Anyone who can read `~/.pocketshell/secret.key` on either device can act as that device. On Windows the file's permissions are not restricted; Windows hosts are untested.
+- **Browsers without the WebAuthn PRF extension store the key unencrypted** in the page's local storage, behind a Face ID prompt only.
+- **Relays can't read your traffic,** but by default iroh's public relays can see that two devices are connecting and when. Use `--port` with a direct network path to avoid them.
+- **The audit log is a plain local file.** Someone with access to the host account can edit it.
+
+Found a weakness? Please open a GitHub issue, or for anything sensitive, contact the maintainer privately through their GitHub profile before posting details.
+
 ## Networking
 
 By default, iroh's public relays help the two devices find each other and punch through NATs. Relays only forward encrypted bytes and can't read them. Most connections then upgrade to a direct path.
@@ -96,3 +109,7 @@ To run with **zero third parties**, use `host --port 4433` and connect over the 
 - Pinned one-tap commands, for example `pocketshell run web restart-nginx`.
 - Reconnect automatically and resume the session after the phone switches networks.
 - Wrap the client in a Tauri mobile app for iPhone.
+
+## License
+
+Licensed under either of [MIT](LICENSE-MIT) or [Apache-2.0](LICENSE-APACHE), at your option.
